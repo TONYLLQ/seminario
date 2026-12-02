@@ -12,7 +12,6 @@ MODELS = ROOT / "model"
 RUNS = ROOT / "runs"
 DATASETS = {
     "detect": ROOT / "data" / "dataset_cvat_v2" / "data.yaml",
-    "classify": ROOT / "data" / "dataset_cls_recortes",
 }
 TASKS = ("detect", "classify", "segment", "pose", "obb")
 SOURCES = {
@@ -43,21 +42,18 @@ def diagnosticar():
             ok = False
 
     deteccion = DATASETS["detect"]
-    clasificacion = DATASETS["classify"]
-    conjuntos = {
-        "detect": [deteccion, *(deteccion.parent / "images" / s for s in ("train", "val", "test"))],
-        "classify": [clasificacion / s for s in ("train", "val", "test")],
-    }
-    for tarea, rutas in conjuntos.items():
-        faltantes = [ruta for ruta in rutas if not ruta.exists()]
-        print(f"Dataset {tarea}: {DATASETS[tarea]}")
-        for ruta in faltantes:
-            print(f"  Falta: {ruta}")
-        ok = ok and not faltantes
+    carpetas = [deteccion.parent / "images" / s for s in ("train", "val", "test")]
+    faltantes = [ruta for ruta in carpetas if not ruta.is_dir()]
+    if not deteccion.is_file():
+        faltantes.insert(0, deteccion)
+    print(f"Dataset detect: {deteccion}")
+    for ruta in faltantes:
+        print(f"  Falta: {ruta}")
+    print("Para entrenar o evaluar clasificación, indica un dataset con --datos.")
 
     pesos = sorted(MODELS.rglob("*.pt"))
     print(f"Pesos .pt en {MODELS}: {len(pesos)}")
-    return 0 if ok else 1
+    return 0 if ok and not faltantes else 1
 
 
 def elegir_dataset(tarea, ruta):
