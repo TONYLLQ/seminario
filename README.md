@@ -1,6 +1,6 @@
 # Inspección de botellas con YOLO
 
-El proyecto localiza botellas y reconoce cinco estados en imágenes. Permite entrenar un **detector** sobre fotos completas o un **clasificador** sobre recortes de una botella. [`scripts/main.py`](scripts/main.py) reúne los comandos de diagnóstico, entrenamiento, predicción y evaluación.
+El proyecto usa YOLO para localizar botellas y reconocer su estado. El detector entrena y evalúa directamente sobre las fotos completas y sus cajas anotadas en CVAT, sin generar recortes. [`scripts/main.py`](scripts/main.py) reúne los comandos de diagnóstico, entrenamiento, predicción y evaluación.
 
 ## Datos
 
@@ -35,30 +35,20 @@ Ejecuta los comandos de PowerShell desde la raíz del proyecto. Si aún no tiene
 ## Entrenamiento
 
 ```powershell
-# Detector sobre fotos completas
 .\venv\Scripts\python.exe -m scripts.main entrenar --tarea detect --epocas 100 --batch 4 --dispositivo auto --nombre detector
-
-# Clasificador con un dataset propio de recortes
-.\venv\Scripts\python.exe -m scripts.main entrenar --tarea classify --datos "ruta/a/dataset_clasificacion" --epocas 100 --batch 4 --dispositivo auto --nombre clasificador
 ```
-
-Para clasificación, organiza tus recortes en `train/<clase>/`, `val/<clase>/` y `test/<clase>/` dentro del directorio indicado en `--datos`.
 
 Para comprobar el arranque, cambia `--epocas 100` por `--epocas 1`. Los pesos base de YOLOv8 se guardan en `model/`. Cada ejecución guarda `best.pt` y `last.pt` en `model/<nombre>/weights/`. Si ya existe una ejecución con ese nombre, Ultralytics crea una carpeta con sufijo numérico. Usa la ruta que muestra la consola al finalizar.
 
 ## Validación y prueba
 
 ```powershell
-# Validar el detector
 .\venv\Scripts\python.exe -m scripts.main evaluar --pesos model/detector/weights/best.pt --particion val
-
-# Validar el clasificador
-.\venv\Scripts\python.exe -m scripts.main evaluar --pesos model/clasificador/weights/best.pt --datos "ruta/a/dataset_clasificacion" --particion val
 ```
 
-Usa `--particion test` para medir el modelo sobre la partición de prueba. El comando detecta la tarea a partir del peso. En detección reporta métricas como precisión, recall y mAP. En clasificación reporta exactitud top-1 y top-5.
+Usa `--particion test` para medir el detector sobre la partición de prueba. El comando reporta métricas como precisión, recall y mAP.
 
-Para predecir sobre una foto, usa el peso del detector y sustituye `ruta/a/foto.jpg` por tu archivo. El clasificador espera un recorte.
+Para predecir sobre una foto completa, sustituye `ruta/a/foto.jpg` por tu archivo.
 
 ```powershell
 .\venv\Scripts\python.exe -m scripts.main predecir imagen ruta/a/foto.jpg --pesos model/detector/weights/best.pt --guardar

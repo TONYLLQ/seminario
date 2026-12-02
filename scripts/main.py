@@ -10,10 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "model"
 RUNS = ROOT / "runs"
-DATASETS = {
-    "detect": ROOT / "data" / "dataset_cvat_v2" / "data.yaml",
-}
-TASKS = ("detect", "classify", "segment", "pose", "obb")
+DATASET = ROOT / "data" / "dataset_cvat_v2" / "data.yaml"
 SOURCES = {
     "imagen": "predecir_imagen",
     "carpeta": "predecir_carpeta",
@@ -41,31 +38,22 @@ def diagnosticar():
             print(f"{nombre}: {error}")
             ok = False
 
-    deteccion = DATASETS["detect"]
-    carpetas = [deteccion.parent / "images" / s for s in ("train", "val", "test")]
+    carpetas = [DATASET.parent / "images" / s for s in ("train", "val", "test")]
     faltantes = [ruta for ruta in carpetas if not ruta.is_dir()]
-    if not deteccion.is_file():
-        faltantes.insert(0, deteccion)
-    print(f"Dataset detect: {deteccion}")
+    if not DATASET.is_file():
+        faltantes.insert(0, DATASET)
+    print(f"Dataset de detección: {DATASET}")
     for ruta in faltantes:
         print(f"  Falta: {ruta}")
-    print("Para entrenar o evaluar clasificación, indica un dataset con --datos.")
 
     pesos = sorted(MODELS.rglob("*.pt"))
     print(f"Pesos .pt en {MODELS}: {len(pesos)}")
     return 0 if ok and not faltantes else 1
 
 
-def elegir_dataset(tarea, ruta):
-    if ruta is None:
-        ruta = DATASETS.get(tarea)
-    if ruta is None:
-        raise ValueError(f"La tarea {tarea} requiere --datos.")
-    ruta = ruta.expanduser().resolve()
-    if tarea == "classify":
-        if not ruta.is_dir():
-            raise NotADirectoryError(f"No se encontró el directorio de clasificación: {ruta}")
-    elif ruta.suffix.lower() not in (".yaml", ".yml") or not ruta.is_file():
+def elegir_dataset(ruta):
+    ruta = (ruta or DATASET).expanduser().resolve()
+    if ruta.suffix.lower() not in (".yaml", ".yml") or not ruta.is_file():
         raise FileNotFoundError(f"No se encontró un archivo YAML de datos válido: {ruta}")
     return ruta
 
@@ -80,7 +68,7 @@ def dispositivo(valor):
 
 
 def entrenar(args):
-    datos = elegir_dataset(args.tarea, args.datos)
+    datos = elegir_dataset(args.datos)
     if not args.nombre or Path(args.nombre).name != args.nombre or args.nombre == "..":
         raise ValueError("--nombre debe ser un nombre de carpeta, sin rutas.")
 
@@ -109,6 +97,7 @@ def cargar_predictor(args, salida):
 
     return YOLOPredictor(
         weights=pesos,
+        task="detect",
         device=dispositivo(args.dispositivo),
         imgsz=args.imgsz,
         project=salida,
@@ -135,7 +124,7 @@ def predecir(args):
 
 def evaluar(args):
     predictor = cargar_predictor(args, RUNS / "evaluation")
-    datos = elegir_dataset(predictor.task, args.datos)
+    datos = elegir_dataset(args.datos)
     metricas = predictor.model.val(
         data=str(datos),
         split=args.particion,
@@ -154,9 +143,9 @@ def crear_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     comandos = parser.add_subparsers(dest="comando")
     comandos.add_parser("diagnostico", help="Revisar el entorno, los datasets y los pesos.")
-    train = comandos.add_parser("entrenar", help="Entrenar un modelo YOLO.")
-    predict = comandos.add_parser("predecir", help="Ejecutar inferencia con pesos locales.")
-    evaluate = comandos.add_parser("evaluar", help="Medir un modelo sobre datos etiquetados.")
+    train = comandos.add_parser("entrenar", help="Entrenar un detector YOLO.")
+    predict = comandos.add_parser("predecir", help="Detectar botellas con pesos locales.")
+    evaluate = comandos.add_parser("evaluar", help="Medir un detector sobre datos etiquetados.")
 
     for comando in (train, predict, evaluate):
         comando.add_argument("--dispositivo", default="auto", help="auto, cpu o índice de GPU.")
@@ -164,11 +153,11 @@ def crear_parser():
         comando.add_argument("--nombre", default="botellas")
         comando.add_argument("--pesos", type=Path, required=comando is not train)
     for comando in (train, evaluate):
-        comando.add_argument("--datos", type=Path)
+        comando.add_argument("--datos", type=Path, help="Ruta opcional a otro YAML de detección.")
         comando.add_argument("--batch", type=int, default=4)
         comando.add_argument("--workers", type=int, default=0)
 
-    train.add_argument("--tarea", choices=TASKS, default="detect")
+    train.add_argument("--tarea", choices=("detect",), default="detect")
     train.add_argument("--tamano", choices=("n", "s", "m", "l", "x"), default="n")
     train.add_argument("--epocas", type=int, default=100)
     train.set_defaults(accion=entrenar)
