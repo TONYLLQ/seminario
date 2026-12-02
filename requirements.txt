@@ -1,0 +1,6 @@
+# Instala primero torch y torchvision para CPU o para la versión de CUDA
+# compatible con tu GPU y su controlador: https://pytorch.org/get-started/locally/
+# Ultralytics instala sus dependencias, incluido OpenCV.
+ultralytics
+numpy
+matplotlib
